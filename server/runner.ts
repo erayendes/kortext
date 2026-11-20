@@ -32,7 +32,7 @@ export interface Job {
   project_id: number;
   doc_rel: string;
   kind: string;
-  status: 'running' | 'done' | 'failed' | 'stopped';
+  status: 'queued' | 'running' | 'done' | 'failed' | 'stopped';
   error: string | null;
   notes: string;
   started_at: string;
@@ -70,16 +70,19 @@ export function writingDoc(db: Database.Database, projectId: number, rel: string
   return (
     db
       .prepare(
-        "SELECT 1 FROM jobs WHERE project_id = ? AND doc_rel = ? AND status = 'running' AND kind != 'recheck'",
+        "SELECT 1 FROM jobs WHERE project_id = ? AND doc_rel = ? AND status IN ('queued', 'running') AND kind != 'recheck'",
       )
       .get(projectId, rel) !== undefined
   );
 }
 
+// A revision queued for a slot counts: it will write this document.
 export function runningDoc(db: Database.Database, projectId: number, rel: string): boolean {
   return (
     db
-      .prepare("SELECT 1 FROM jobs WHERE project_id = ? AND doc_rel = ? AND status = 'running'")
+      .prepare(
+        "SELECT 1 FROM jobs WHERE project_id = ? AND doc_rel = ? AND status IN ('queued', 'running')",
+      )
       .get(projectId, rel) !== undefined
   );
 }
@@ -94,7 +97,9 @@ export function producibleSteps(
   const running = new Set(
     (
       db
-        .prepare("SELECT doc_rel FROM jobs WHERE project_id = ? AND status = 'running'")
+        .prepare(
+          "SELECT doc_rel FROM jobs WHERE project_id = ? AND status IN ('queued', 'running')",
+        )
         .all(project.id) as { doc_rel: string }[]
     ).map((r) => r.doc_rel),
   );
@@ -277,6 +282,7 @@ function pickedEngine(db: Database.Database, project: Project, fallback: EngineS
   return (picked && detectEngines().find((e) => e.id === picked && e.available)) || fallback;
 }
 
+// A queued revision holds no slot — it is waiting for one.
 function runningJobs(db: Database.Database, projectId: number): number {
   return (
     db
@@ -424,15 +430,38 @@ export async function reviseDoc(
   if (runningDoc(db, project.id, rel)) {
     return refuse(db, project, rel, `${rel} is already being rewritten — wait for it to land`);
   }
+  // The wait is a row, so the panel shows it queued and a restart keeps it.
+  const queued =
+    runningJobs(db, project.id) >= MAX_PARALLEL
+      ? (
+          db
+            .prepare(
+              `INSERT INTO jobs (project_id, doc_rel, kind, status, notes)
+               VALUES (?, ?, 'doc', 'queued', ?) RETURNING id`,
+            )
+            .get(project.id, rel, JSON.stringify(notes)) as { id: number }
+        ).id
+      : null;
   if (!(await waitForRoom(db, project.id))) {
     // Stopped, with its notes, so Continue resumes it like a revision the pause
-    // caught mid-run — not failed, nothing went wrong.
-    db.prepare(
-      `INSERT INTO jobs (project_id, doc_rel, kind, status, error, notes, finished_at)
-       VALUES (?, ?, 'doc', 'stopped', 'stopped by pause before it could start', ?, datetime('now'))`,
-    ).run(project.id, rel, JSON.stringify(notes));
+    // caught mid-run — not failed, nothing went wrong. The queued row becomes it.
+    const turned =
+      queued !== null &&
+      db
+        .prepare(
+          `UPDATE jobs SET status = 'stopped', error = 'stopped by pause before it could start',
+             finished_at = datetime('now') WHERE id = ?`,
+        )
+        .run(queued).changes > 0;
+    if (!turned)
+      db.prepare(
+        `INSERT INTO jobs (project_id, doc_rel, kind, status, error, notes, finished_at)
+         VALUES (?, ?, 'doc', 'stopped', 'stopped by pause before it could start', ?, datetime('now'))`,
+      ).run(project.id, rel, JSON.stringify(notes));
     return { ok: false, error: 'paused' };
   }
+  // runStep inserts its own row in this same tick; the queued one must not outlive it.
+  if (queued !== null) db.prepare('DELETE FROM jobs WHERE id = ?').run(queued);
   const out = await runStep(db, project, step, pickedEngine(db, project, engine), pkgRoot, notes);
   if (out.ok) await advance(db, project, engine, pkgRoot);
   return out;
@@ -986,6 +1015,10 @@ export function removeRunLogs(projectId: number, dir: string): void {
 export function failStaleJobs(db: Database.Database): void {
   db.prepare(
     "UPDATE jobs SET status = 'failed', error = 'kortext restarted mid-step — retry', finished_at = datetime('now') WHERE status = 'running'",
+  ).run();
+  // A queued revision never started: stopped, so Continue resumes it from its notes.
+  db.prepare(
+    "UPDATE jobs SET status = 'stopped', error = 'kortext restarted before it could start', finished_at = datetime('now') WHERE status = 'queued'",
   ).run();
 }
 

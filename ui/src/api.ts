@@ -111,7 +111,7 @@ export interface Job {
   id: number;
   project_id: number;
   doc_rel: string;
-  status: 'running' | 'done' | 'failed' | 'stopped';
+  status: 'queued' | 'running' | 'done' | 'failed' | 'stopped';
   error: string | null;
 }
 

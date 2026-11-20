@@ -109,6 +109,8 @@ function fileDoc(
       : job?.isUpdate
         ? 'revision'
         : 'draft';
+  // Waiting for a slot is the chain's wait, not prime's — even with requests open.
+  if (job?.status === 'queued') return at('todo', 'waiting', 'queue');
   if (job?.kind === 'doc' && job.status === 'running') return at('doing', 'writing', pass);
   if (job?.kind === 'review' && job.status === 'running') return at('doing', 'reading', 'recheck');
   // `paused` means one thing: prime stopped it. A run that errored is `failed`,
@@ -853,7 +855,7 @@ export function analysisComplete(
   if (
     db
       .prepare(
-        "SELECT 1 FROM jobs WHERE project_id = ? AND status = 'running' AND kind != 'plan' LIMIT 1",
+        "SELECT 1 FROM jobs WHERE project_id = ? AND status IN ('queued', 'running') AND kind != 'plan' LIMIT 1",
       )
       .get(project.id)
   ) {

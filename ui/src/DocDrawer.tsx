@@ -1547,7 +1547,7 @@ export function StatusBadge({ doc }: { doc: DocInfo }) {
 const DETAIL_TITLE: Record<string, string> = {
   approve: 'Nothing open — approve it',
   review: 'Action Needed items stand on this document',
-  queue: 'Not written yet',
+  queue: 'Waiting its turn to be written',
   request: 'Written only if you ask for it — offered once the analysis is complete',
   recheck: 'Waiting to be read again against an input that moved',
   draft: 'The first draft',

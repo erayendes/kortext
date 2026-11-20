@@ -575,6 +575,8 @@ test('a revision waiting for a slot does not start once the project is paused', 
     );
   const waiting = reviseDoc(db, p, 'STACK.md', ['change it'], engine, pkgRoot);
   await new Promise((r) => setTimeout(r, 300));
+  // The wait is on record, so the panel files it as queued.
+  assert.equal(listJobs(db, p.id).find((j) => j.doc_rel === 'STACK.md')?.status, 'queued');
   // Pause lands while it waits: the flag and the abort, as the route does.
   db.prepare('UPDATE projects SET paused = 1 WHERE id = ?').run(p.id);
   abortRuns(p.id);
@@ -585,6 +587,32 @@ test('a revision waiting for a slot does not start once the project is paused', 
   const last = listJobs(db, p.id).find((j) => j.doc_rel === 'STACK.md');
   assert.equal(last?.status, 'stopped', 'and it waits for Continue with its notes');
   assert.deepEqual(JSON.parse(last!.notes), ['change it']);
+  assert.equal(
+    listJobs(db, p.id).filter((j) => j.doc_rel === 'STACK.md').length,
+    1,
+    'the queued row became the stopped one',
+  );
+  rmSync(work, { recursive: true, force: true });
+});
+
+test('a restart stops a queued revision, so Continue resumes it with its notes', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'kortext-test-'));
+  const db = openDb(join(work, 'db.sqlite'));
+  const p = createProject(db, { name: 'Boot', repoPath: join(work, 'boot') }, pkgRoot);
+  const { failStaleJobs } = await import('../server/runner.js');
+  db.prepare(
+    "INSERT INTO jobs (project_id, doc_rel, kind, status, notes) VALUES (?, 'STACK.md', 'doc', 'queued', ?)",
+  ).run(p.id, JSON.stringify(['change it']));
+  db.prepare("INSERT INTO jobs (project_id, doc_rel, status) VALUES (?, ?, 'running')").run(
+    p.id,
+    'PRODUCT.md',
+  );
+  failStaleJobs(db);
+  const byRel = (rel: string) => listJobs(db, p.id).find((j) => j.doc_rel === rel)!;
+  assert.equal(byRel('STACK.md').status, 'stopped');
+  assert.equal(byRel('STACK.md').error, 'kortext restarted before it could start');
+  assert.deepEqual(JSON.parse(byRel('STACK.md').notes), ['change it']);
+  assert.equal(byRel('PRODUCT.md').status, 'failed', 'a run cut mid-step still fails');
   rmSync(work, { recursive: true, force: true });
 });
 

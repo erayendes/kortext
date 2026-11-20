@@ -477,6 +477,11 @@ test('every document is filed by one rule, and the first matching rule wins', ()
   );
   assert.equal(label('PRODUCT.md'), 'needs/waiting:(review)');
 
+  // Once prime applies it, the revision waiting for a slot is queued — not prime's turn.
+  job('PRODUCT.md', 'queued', 'doc', '["[STACK.md asks] redo"]');
+  assert.equal(label('PRODUCT.md'), 'todo/waiting:(queue)');
+  db.prepare("DELETE FROM jobs WHERE status = 'queued'").run();
+
   // A finding does not. It is a record the next writer reads, not a decision
   // owed — the document stays where it was.
   write('STACK.md', '---\nstatus: approved\n---\n\n## Findings\n\n- `.gitignore` — .env tracked\n');
