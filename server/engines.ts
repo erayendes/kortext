@@ -130,8 +130,6 @@ export const ENGINES: EngineSpec[] = [
       'gpt-6-astra',
       'gpt-6-sol',
       'gpt-6-luna',
-      'gpt-5.6-sol',
-      'gpt-5.6-terra',
       'gpt-5.6-luna',
     ],
     label: { xhigh: 'extra high' },
@@ -146,8 +144,6 @@ export const ENGINES: EngineSpec[] = [
       'gpt-6-astra': 'Previous generation model for complex coding and professional work',
       'gpt-6-sol': 'Legacy model for coding and everyday work',
       'gpt-6-luna': 'Fast and affordable model for easier tasks',
-      'gpt-5.6-sol': 'Legacy model for coding and everyday work',
-      'gpt-5.6-terra': 'Legacy balanced model for agentic coding',
       'gpt-5.6-luna': 'Legacy fast model for simpler tasks',
       low: 'Fast responses with lighter reasoning',
       medium: 'Balances speed and reasoning depth for everyday tasks',
@@ -238,7 +234,8 @@ export const ENGINES: EngineSpec[] = [
     binary: 'gemini',
     args: ['--yolo'],
     modelFlag: '-m',
-    models: ['gemini-2.5-pro', 'gemini-2.5-flash'],
+    // The /model picker's Auto (Gemini 3) and Auto (Gemini 2.5) options, in its order.
+    models: ['gemini-3-pro-preview', 'gemini-3-flash-preview', 'gemini-2.5-pro', 'gemini-2.5-flash'],
     installHint: 'npm install -g @google/gemini-cli',
   },
   {

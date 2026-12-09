@@ -10,6 +10,10 @@
 - **Antigravity offers Gemini 4 Neon.** It is in the Google AI Pro and Ultra plans' picker, with
   its fourth level, Extra (`xhigh`), and it is the default for new conversations. The panel lists
   it before Antigravity has answered too.
+- **Codex no longer offers GPT-5.6 Sol and Terra.** Codex took them off its model list on
+  2 December 2026, so the panel drops them too.
+- **Gemini CLI offers Gemini 3 Pro and Flash.** They are the first options in its `/model` list
+  now, so the panel lists them too.
 
 ## [3.4.4] — 2026-11-20
 
