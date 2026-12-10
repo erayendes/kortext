@@ -33,4 +33,10 @@ Bir değişiklik olduğunda sizi bilgilendirir: Bir belge onay bekliyor, bir ad�
 
 Bildirime tıkladığınızda panelde o belge açılır.
 
+## Çökme raporları
+
+Uygulama, çökmeleri ve açılışları Firebase (Crashlytics ve Analytics) üzerinden bildirir; bu bildirimlerde uygulama sürümü, macOS sürümü, kanal (stable ya da beta) ve rastgele bir kimlik yer alır. Projelerinizle ilgili hiçbir bilgi gönderilmez.
+
+Uygulama, sunucunun telemetri ayarına uyar: Kortext `KORTEXT_TELEMETRY=0` ya da `DO_NOT_TRACK=1` ile çalışıyorsa uygulama da hiçbir şey göndermez. Yalnızca uygulamada kapatmak için `defaults write com.milowda.kortext telemetry -bool NO` komutunu çalıştırın ve uygulamayı yeniden açın. Ayrıntılar [Telemetri](README.md#telemetri) bölümünde.
+
 [README](README.md) · [INSTALL](INSTALL.md) · [GUIDE](GUIDE.md) · [MACOS](MACOS.md) · [SUPPORT](../../.github/SUPPORT.md) · [SECURITY](../../.github/SECURITY.md) · [CHANGELOG](CHANGELOG.md)

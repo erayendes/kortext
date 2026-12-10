@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: channels, userDriverDelegate: nil)
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        Telemetry.start()   // only the defaults; Firebase itself waits for the server's answer
         applyTheme()
         model.checkAppUpdate = { [updater] in updater.checkForUpdates(nil) }
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.applyTheme() }

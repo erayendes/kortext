@@ -51,6 +51,19 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      # Firebase's config for the app (Analytics + Crashlytics). Present, the Release
+      # build below also uploads the dSYM to Crashlytics (project.yml's post-build
+      # script); absent, the app ships without Firebase and uploads nothing.
+      - name: Firebase config
+        env:
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: |
+          if [ -n "$GOOGLE_SERVICE_INFO_PLIST" ]; then
+            printf '%s' "$GOOGLE_SERVICE_INFO_PLIST" | base64 --decode > macos-app/Kortext/GoogleService-Info.plist
+          else
+            echo "::warning::no GOOGLE_SERVICE_INFO_PLIST secret: the app ships without Firebase"
+          fi
+
       - name: Build (unsigned; CI signs below)
         env:
           VERSION: ${{ steps.version.outputs.VERSION }}

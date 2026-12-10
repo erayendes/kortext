@@ -14,6 +14,7 @@ import {
   type VersionInfo,
 } from './api';
 import { DocBadges, DocDrawer, StatusBadge } from './DocDrawer';
+import { pageView, track } from './analytics';
 
 // Show the final two path segments on the card; retain the full path in its tooltip.
 function shortPath(p: string) {
@@ -56,6 +57,10 @@ export function App() {
     const url = selected ? `/?project=${selected.id}` : '/';
     if (location.pathname + location.search !== url) history.replaceState(null, '', url);
   }, [selected, linked]);
+  // The project list as a screen of its own; a project's screens are counted in DocumentsTab.
+  useEffect(() => {
+    if (!selected && loaded && !linked) pageView('list');
+  }, [selected, loaded, linked]);
 
   const live = projects.filter((p) => !p.archived);
   const archived = projects.filter((p) => p.archived);
@@ -636,6 +641,12 @@ const SIBLINGS: {
   },
 ];
 
+// The links carry where the visit came from, and a press is one `sibling_clicked`
+// whose target is the product's own name from the list above — a fixed set.
+const SIBLING_UTM = 'utm_source=kortext&utm_medium=app&utm_campaign=siblings';
+const siblingHref = (url: string) => `${url}${url.includes('?') ? '&' : '?'}${SIBLING_UTM}`;
+const siblingClicked = (name: string) => track('sibling_clicked', { target: name.toLowerCase() });
+
 // Show product cards on the project list and a shared, dismissible carousel on project screens.
 function SiblingsSlider() {
   const [hidden, setHidden] = useState(() => siblingsHidden());
@@ -680,7 +691,14 @@ function SiblingsSlider() {
       onMouseLeave={() => setHeld(false)}
     >
       {s.url ? (
-        <a className="kx-slide" key={s.name} href={s.url} target="_blank" rel="noreferrer">
+        <a
+          className="kx-slide"
+          key={s.name}
+          href={siblingHref(s.url)}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => siblingClicked(s.name)}
+        >
           {body}
         </a>
       ) : (
@@ -813,7 +831,14 @@ function Siblings() {
             </>
           );
           return s.url ? (
-            <a className="kx-sib-card" key={s.name} href={s.url} target="_blank" rel="noreferrer">
+            <a
+              className="kx-sib-card"
+              key={s.name}
+              href={siblingHref(s.url)}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => siblingClicked(s.name)}
+            >
               {body}
             </a>
           ) : (
@@ -2349,6 +2374,19 @@ function DocumentsTab({
     docs.map((d) => d.status).join(','),
     offline,
   ]);
+
+  // Which screen this is, for the page views: a document open in the drawer, the
+  // gate's questions, the handshake once everything owed is settled, else the project.
+  const gateHolds =
+    !!gate.readiness && !gate.readiness.ready && gate.readiness.questions.length > 0;
+  const owedNow = docs.filter((d) => !(d.optional && d.status === 'uninitialized'));
+  const settledNow =
+    owedNow.length > 0 &&
+    owedNow.every((d) => d.status === 'approved' || d.status === 'not-applicable');
+  const screen = open ? 'docs' : gateHolds ? 'readiness' : settledNow ? 'transfer' : 'project';
+  useEffect(() => {
+    if (loaded) pageView(screen);
+  }, [loaded, screen]);
 
   // Group by required action; completed and not-applicable groups are collapsed initially.
   // Where each document belongs is decided by the server, which can see the

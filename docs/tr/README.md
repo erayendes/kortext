@@ -46,11 +46,21 @@ Belgelerin birbiriyle bu ilişkisi sebebiyle bazen bir döngü gibi bir belge bi
 
 Tüm yazım işi bittiğinde proje klasörünüz içinde bir `.kortext` dizini ve içinde ürün anayasanız olacak.
 Bundan sonrasında hangi yapay zeka aracını hangi arayüzden kullanıyorsanız geliştirmeye orada devam edeceksiniz. 
-Kortext bu noktada görevini tamamlamış olacak. Herhangi bir giriş, anahtar ya da API ihtiyacı yok. Kortext hiçbir bilgi almıyor, telemetry tutmuyor. Ama ne kadar kullanılacağını çok merak ediyorum. Eğer tutarsa da bu anonim olur merak etmeyin.
+Kortext bu noktada görevini tamamlamış olacak. Oturum açmanız, anahtar girmeniz ya da API ayarlamanız gerekmez. Kortext anonim kullanım istatistikleri toplar; neyin gönderildiği ve nasıl kapatılacağı [Telemetri](#telemetri) bölümünde.
 
 Bu arada, daha önce başlamış projeleri de unutmadım. Kortext, mevcut kod tabanını analiz ederek oradan da başlayabiliyor. Projenin durumuna göre yeni öneriler sunabilir. 
 
 Belge yazımını takip etmek için küçük bir MacOS menü bar uygulaması da hazırladım. Detayları MACOS.md’de.
+
+# Telemetri
+
+Kortext anonim kullanım istatistikleri toplar. Bu veriler Google Analytics'e gönderilir. Menü çubuğu uygulaması da çökmeleri ve açılışları Firebase üzerinden bildirir.
+
+- **Gönderilenler:** Kortext sürümü ve kanalı (stable ya da beta), npm'den kurulup kurulmadığı, işletim sistemi, kaç ajan CLI'ının kurulu olduğu ve hangisini kullandığınız, proje türü (yeni ya da mevcut), belge dil kodu (`tr` gibi), her analiz adımının adı (`stack` gibi), adımın ne kadar sürdüğü ("1 ile 5 dakika arası" gibi süre aralıkları halinde), neden yarıda kaldığı (zaman aşımı, hatalı çıkış kodu, çıktı olmaması, durdurulma ya da yeniden başlatma), onaylar, panelde açılan ekran (projeler, proje, belge, hazırlık ya da aktarım) ve ilk çalıştırmada üretilen rastgele bir kimlik.
+- **Hiç gönderilmeyenler:** proje adları, klasör yolları, brief'iniz, belgeler, sorularınız, ajanın yazdıkları, oluşturduğunuz dosyaların adları ve sizin yazdığınız diğer içerikler.
+- **Kapatma:** Kortext'i `KORTEXT_TELEMETRY=0` (ya da `DO_NOT_TRACK=1`) ortam değişkeniyle başlatın. Sunucuyu menü çubuğu uygulaması başlatıyorsa `~/.zshrc` dosyasına `export KORTEXT_TELEMETRY=0` satırını ekleyin. Panel ve menü çubuğu uygulaması da sunucunun ayarına uyar. CI'da ve Kortext bir git deposundan çalışırken de kapalıdır.
+
+İlk çalıştırmada terminale bununla ilgili tek satırlık bir bilgi yazdırılır. Sunucu her açılışta bu bilgiyi kendi günlük dosyasına da (`~/.kortext/kortext.db.log`) yazar. Rastgele kimlik `~/.kortext/telemetry.json` dosyasındadır; dosyayı silerseniz yenisi üretilir. Bütün olayların listesi [dev/ANALYTICS.md](../../dev/ANALYTICS.md) dosyasında.
 
 # Son söz
 

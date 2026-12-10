@@ -28,6 +28,7 @@ final class Model: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     private var seenComplete: Set<Int> = []
     private var seenNotReady: Set<Int> = []
     private var primed = false                   // first poll only records, never notifies
+    private var telemetryAsked: String? = nil    // the server version whose telemetry switch was read
 
     /// One row per document the panel would list under Action needed or Doing,
     /// with the panel's own section, state and detail — the server decides all three.
@@ -99,7 +100,10 @@ final class Model: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
 
     func loadOffer(fresh: Bool = false) async {
         offer = try? await Api.version(fresh: fresh)
-        if let c = offer?.channel { UserDefaults.standard.set(c == "beta", forKey: "beta") }  // Sparkle follows the server
+        if let c = offer?.channel {
+            UserDefaults.standard.set(c == "beta", forKey: "beta")  // Sparkle follows the server
+            Telemetry.updateChannel()
+        }
     }
 
     func pick(_ ch: String) {
@@ -160,8 +164,14 @@ final class Model: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     }
 
     func poll() async {
-        guard let h = await Api.health() else { version = nil; projects = []; return }
+        // A server that comes back may carry another switch (KORTEXT_TELEMETRY), so its answer is read again.
+        guard let h = await Api.health() else { version = nil; projects = []; telemetryAsked = nil; return }
         version = h.version
+        // The server's opt-out (KORTEXT_TELEMETRY=0, DO_NOT_TRACK=1) is this app's too; read once per server.
+        if telemetryAsked != h.version, let on = await Api.telemetryOn() {
+            telemetryAsked = h.version
+            Telemetry.serverAllows(on)
+        }
         guard let list = try? await Api.projects() else { return }
         var next: [ProjectState] = []
         for p in list where p.archived != 1 {   // folded away in the panel; folded away here too

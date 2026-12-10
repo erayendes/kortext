@@ -33,4 +33,10 @@ It tells you when something changes: a document is waiting for approval, a step 
 
 Click a notification and the panel opens on that document.
 
+## Crash reports
+
+The app reports crashes and launches through Firebase (Crashlytics and Analytics), including the app version, macOS version, release channel (stable or beta) and a random ID. Nothing about your projects is included.
+
+It follows the server's setting: when Kortext runs with `KORTEXT_TELEMETRY=0` or `DO_NOT_TRACK=1`, the app sends nothing. To turn it off in the app alone, run `defaults write com.milowda.kortext telemetry -bool NO` and restart the app. See [Telemetry](../README.md#telemetry) for details.
+
 [README](../README.md) · [INSTALL](INSTALL.md) · [GUIDE](GUIDE.md) · [MACOS](MACOS.md) · [SUPPORT](../.github/SUPPORT.md) · [SECURITY](../.github/SECURITY.md) · [CHANGELOG](CHANGELOG.md)

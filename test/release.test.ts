@@ -483,7 +483,7 @@ test('interrupted rechecks survive reopening the database and retry once', async
   await wait(50);
   const resumed = openDb(join(work, 'db.sqlite'));
   try {
-    failStaleJobs(resumed);
+    failStaleJobs(resumed, pkgRoot);
     assert.ok(resumed.prepare('SELECT 1 FROM pending_rechecks').get());
     writeFileSync(join(p.repo_path, 'mode.json'), '{}');
     resumed.prepare('UPDATE projects SET paused = 0').run();

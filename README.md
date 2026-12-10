@@ -44,9 +44,19 @@ Because the documents depend on one another, a document sometimes comes back to 
 
 When the writing is done, your project folder holds a `.kortext` directory and, inside it, your product constitution.
 From there on you carry on building with whatever AI tool, in whatever client, you already use.
-At that point Kortext's job is done. No sign-in, no key, no API. Kortext collects nothing and keeps no telemetry. I am very curious how much it gets used, though — and if that ever happens, it will be anonymous, no need to worry.
+At that point Kortext's job is done. No sign-in, no key, no API. Kortext collects anonymous usage data; [Telemetry](#telemetry) explains what is sent and how to turn it off.
 
 And I have not forgotten projects that are already under way. Kortext can start from an existing codebase too, and may come back with suggestions on where the project stands.
+
+## Telemetry
+
+Kortext collects anonymous usage data without identifying you. That data goes to Google Analytics. The menu bar app reports crashes and launches through Firebase.
+
+- **Sent:** the Kortext version and channel (stable or beta), whether it came from npm, your operating system, how many agent CLIs are installed and which one you use, the kind of project (new or existing), the document language code (such as `tr`), the name of each analysis step (such as `stack`), how long it took (in ranges such as "1 to 5 minutes"), why it failed (timeout, exit code, no output, stopped or restarted), approvals, the panel screen (projects, project, document, readiness or transfer) and a random ID created on first run.
+- **Never sent:** project names, folder paths, your brief, the documents, your questions, what the agent writes, the names of files you created, or anything you type.
+- **Turn it off:** start Kortext with `KORTEXT_TELEMETRY=0` (or `DO_NOT_TRACK=1`) in its environment. If the menu bar app starts the server, put `export KORTEXT_TELEMETRY=0` in `~/.zshrc`. The panel and the menu bar app follow the server's setting. Telemetry is also off in CI and when Kortext runs from a git checkout.
+
+The first run prints a one-line notice in the terminal. Kortext also logs telemetry status on each startup in `~/.kortext/kortext.db.log`. The random ID is stored in `~/.kortext/telemetry.json`; delete the file to generate a new one. [dev/ANALYTICS.md](dev/ANALYTICS.md) lists every event.
 
 I build Kortext alone, in the evenings, and ship it under MIT.
 If it turned out to be the right guide for your project, that is exactly what I was after.

@@ -4,6 +4,7 @@ import { TOKEN_COOKIE, TOKEN_HEADER, cookieToken, ensureToken, sameToken } from 
 import { existsSync, realpathSync, rmSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import {
+  countBucket,
   createProject,
   listProjects,
   removeProject,
@@ -27,6 +28,7 @@ import {
   removeRequest,
   recordVersion,
   setFrontmatterStatus,
+  stepLabel,
   templateFor,
   unfilledPlaceholders,
 } from './docs.js';
@@ -69,13 +71,14 @@ import { isChecking, readReadiness } from './readiness.js';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { logRootDir, type Project } from './db.js';
 import { distTags, isNewer, offer, selfUpdate, type Channel } from './update.js';
+import { flush, pageConfig, setUserProperties, telemetryEnabled, track } from './telemetry.js';
 
 // A model name rides on the CLI's command line, through a shell on Windows:
 // letters, digits and the few marks the pickers use, nothing a shell reads.
 const MODEL_NAME = /^[\w.\-\[\]:/@]{0,80}$/;
 
 export function buildApp(db: Database.Database, pkgRoot: string, dbPath: string): express.Express {
-  failStaleJobs(db);
+  failStaleJobs(db, pkgRoot);
   const app = express();
 
   // Reject non-loopback Host/Origin values to prevent DNS rebinding and cross-site requests
@@ -180,12 +183,47 @@ export function buildApp(db: Database.Database, pkgRoot: string, dbPath: string)
       return res.status(409).json({ error: 'a step is running — wait for it, then quit' });
     }
     res.json({ ok: true });
-    // Flush the response before exiting so the client can confirm shutdown.
-    setTimeout(() => process.exit(0), 100);
+    // Flush the response before exiting so the client can confirm shutdown; a
+    // usage statistic still on its way gets at most 1.5 s more.
+    setTimeout(() => void flush().then(() => process.exit(0)), 100);
   });
 
   // Offer self-update only for package paths under node_modules, excluding normal dev checkouts.
   const managed = pkgRoot.includes(`${sep}node_modules${sep}`);
+
+  // Usage statistics (dev/ANALYTICS.md): what this server is, once per process.
+  // Ten seconds in, so a menu bar app that started it has polled by then and
+  // `companion` can say so. Off in tests, CI and a git checkout: nothing is
+  // detected or scheduled there.
+  if (telemetryEnabled()) {
+    setTimeout(() => {
+      try {
+        const companion = Date.now() - companionSeenAt < 30_000;
+        const primary = selectedEngine(db)?.id ?? 'none';
+        setUserProperties({
+          engine_primary: primary,
+          project_count: countBucket(listProjects(db).length),
+          companion_app: String(companion),
+        });
+        track('server_started', {
+          install: managed ? 'managed' : 'dev',
+          companion: String(companion),
+        });
+        track('engines_detected', {
+          count: detectEngines().filter((e) => e.available).length,
+          primary,
+        });
+      } catch {
+        /* the database closed under it: the server is going down */
+      }
+    }, 10_000).unref();
+  }
+
+  // What the panel needs to count its screens as the same user as this server,
+  // or null while telemetry is off — the panel then loads nothing from Google.
+  app.get('/api/telemetry', (_req, res) => {
+    res.json({ config: pageConfig() ?? null });
+  });
 
   // The channel prime picked; until one is picked, the running version says — a pre-release is beta.
   const channel = (): Channel =>
@@ -290,6 +328,7 @@ export function buildApp(db: Database.Database, pkgRoot: string, dbPath: string)
     forgetDetectedEngines(); // the user is looking at this list; read the disk again
     if (!ENGINES.some((e) => e.id === id)) return res.status(400).json({ error: 'unknown engine' });
     setSetting(db, 'engine', String(id));
+    setUserProperties({ engine_primary: String(id) });
     res.json({ selected: id });
   });
 
@@ -493,6 +532,7 @@ export function buildApp(db: Database.Database, pkgRoot: string, dbPath: string)
 
   app.delete('/api/projects/:id', (req, res) => {
     const removed = removeProject(db, Number(req.params.id));
+    if (removed) setUserProperties({ project_count: countBucket(listProjects(db).length) });
     res.status(removed ? 200 : 404).json({ removed });
   });
 
@@ -563,6 +603,7 @@ export function buildApp(db: Database.Database, pkgRoot: string, dbPath: string)
       uninstallContract(project.repo_path);
       removeRunLogs(project.id, logRootDir(db));
       removeProject(db, project.id);
+      setUserProperties({ project_count: countBucket(listProjects(db).length) });
       // Abort any run registered during the cleanup delay.
       abortRuns(project.id);
       res.json({ ok: true });
@@ -695,7 +736,10 @@ export function buildApp(db: Database.Database, pkgRoot: string, dbPath: string)
         settleRequests ? 'proposal' : 'prime',
         priorText,
       );
-      if (handEdit) setFrontmatterStatus(path, 'draft');
+      if (handEdit) {
+        setFrontmatterStatus(path, 'draft');
+        track('doc_revised', { step: stepLabel(pkgRoot, String(rel)), via: 'hand_edit' });
+      }
       writeDesignPreview(project);
       // Saving a requested proposal settles its incoming revision requests.
       if (settleRequests) {
@@ -772,6 +816,9 @@ export function buildApp(db: Database.Database, pkgRoot: string, dbPath: string)
           });
         }
       }
+      // Was the analysis already complete before this approval? Asked only when
+      // the statistic is on: it reads every document.
+      const wasComplete = telemetryEnabled() && analysisComplete(db, project, pkgRoot);
       // Prime agreeing that the document does not apply settles it as such.
       setFrontmatterStatus(path, doc.naProposed ? 'not-applicable' : 'approved');
       // Every request this document sends went out with prime's Send before
@@ -782,6 +829,14 @@ export function buildApp(db: Database.Database, pkgRoot: string, dbPath: string)
       // matches what is on disk and the panel refuses to diff — the diff would
       // vanish the moment prime approved, although the body never changed.
       recordVersion(db, project, String(rel), readFileSync(path, 'utf8'), 'prime', null);
+      track('doc_approved', {
+        step: stepLabel(pkgRoot, doc.rel),
+        result: doc.naProposed ? 'not_applicable' : 'approved',
+      });
+      // Before the chain starts anything: a job in flight reads as "not complete".
+      if (telemetryEnabled() && !wasComplete && analysisComplete(db, project, pkgRoot)) {
+        track('analysis_complete', { kind: project.kind ?? 'new' });
+      }
       writeDesignPreview(project);
       kickChain(project);
       // Recheck already-approved readers; there are none on the initial pass.
@@ -856,6 +911,7 @@ export function buildApp(db: Database.Database, pkgRoot: string, dbPath: string)
       return res.status(409).json({ error: `${rel} is being rewritten — wait for it to land` });
     }
     void reviseDoc(db, project, String(rel), notes.map(String), engine, pkgRoot);
+    track('doc_revised', { step: stepLabel(pkgRoot, String(rel)), via: 'notes' });
     res.status(202).json({ started: rel });
   });
 
@@ -968,6 +1024,7 @@ export function buildApp(db: Database.Database, pkgRoot: string, dbPath: string)
       engine,
       pkgRoot,
     ).catch((err) => console.error(`settle-requests follow-up failed for ${doc.rel}:`, err));
+    track('doc_revised', { step: stepLabel(pkgRoot, doc.rel), via: 'requests' });
     res.status(202).json({
       applied: applying.length,
       denied: denying.length,
@@ -1022,6 +1079,7 @@ export function buildApp(db: Database.Database, pkgRoot: string, dbPath: string)
       return res.status(409).json({ error: 'a job is already running' });
     const notes = Array.isArray(req.body?.notes) ? req.body.notes.map(String) : [];
     void runPlanning(db, project, engine, pkgRoot, notes);
+    track('transfer_started', { revision: String(notes.length > 0) });
     res.status(202).json({ started: '.kopeng/' });
   });
 
@@ -1088,6 +1146,7 @@ export function buildApp(db: Database.Database, pkgRoot: string, dbPath: string)
 ${body}`,
         'utf8',
       );
+      track('kopeng_approved');
       res.json({ ok: true });
     } catch (err) {
       res.status(400).json({ error: (err as Error).message });

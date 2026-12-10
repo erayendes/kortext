@@ -408,6 +408,26 @@ export function loadDocMap(
   return map;
 }
 
+/**
+ * A document's name as usage statistics may say it: one of the names the
+ * package's own workflows give (`brief`, `stack`, `database` …), `kopeng_plan`
+ * for the task split, and `other` for anything else. A file prime made
+ * themselves under .kortext/ carries a name of their choosing, and that never leaves.
+ */
+export function stepLabel(pkgRoot: string, rel: string): string {
+  if (rel === '.kopeng/') return 'kopeng_plan';
+  const known =
+    rel === 'BRIEF.md' ||
+    loadDocMap(pkgRoot, 'new').has(rel) ||
+    loadDocMap(pkgRoot, 'existing').has(rel);
+  if (!known) return 'other';
+  return rel
+    .replace(/\.md$/i, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .slice(0, 40);
+}
+
 export function readFrontmatter(content: string): Record<string, string> {
   const out: Record<string, string> = {};
   if (!content.startsWith('---')) return out;

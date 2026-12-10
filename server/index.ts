@@ -9,6 +9,7 @@ import { buildApp } from './app.js';
 import { abortAllRuns } from './runner.js';
 import { respawnDetached, serverUp, waitForServer } from './daemon.js';
 import { TOKEN_HEADER, readToken } from './token.js';
+import { pageConfig, telemetryEnabled } from './telemetry.js';
 
 const { values } = parseArgs({
   options: {
@@ -77,6 +78,9 @@ if (values.stop) {
 if (!process.env.KORTEXT_CHILD && !values['no-detach']) {
   const url = `http://localhost:${PORT}`;
   const logPath = `${DB_PATH}.log`;
+  // The one-time notice about usage statistics, here in the terminal where it
+  // can be read; the detached server writes only to its log.
+  pageConfig();
   // Reuse an existing Kortext server on this port.
   const already = await serverUp(PORT);
   if (!already) {
@@ -108,6 +112,10 @@ app.listen(PORT, '127.0.0.1', () => {
   // the browser keeps the cookie — for the vite panel on :3442 too.
   console.log(`kortext panel: ${withToken(url)}`);
   console.log(`db:            ${DB_PATH}`);
+  // Every start says it in the server's own log (the detached server writes nowhere else).
+  console.log(
+    `telemetry:     ${telemetryEnabled() ? 'on, anonymous — KORTEXT_TELEMETRY=0 turns it off' : 'off'}`,
+  );
   if (!values['no-open']) openBrowser(withToken(url));
 });
 app.listen(PORT, '::1').on('error', () => {

@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { track } from './telemetry.js';
 
 // Cache registry version checks for an hour; failures hide the update notice.
 const TAGS_URL = 'https://registry.npmjs.org/-/package/kortext/dist-tags';
@@ -73,7 +74,11 @@ export function selfUpdate(version: string): Promise<{ ok: boolean; output: stri
     proc.stderr.on('data', collect);
     proc.on('error', (err) => resolve({ ok: false, output: err.message }));
     proc.on('close', (code) => {
-      if (code === 0) cached = null; // the next check compares against what is now installed
+      if (code === 0) {
+        cached = null; // the next check compares against what is now installed
+        // Which channel it landed on, never the version string npm handed back.
+        track('update_installed', { channel: version.includes('-') ? 'beta' : 'stable' });
+      }
       resolve({ ok: code === 0, output: output.trim() });
     });
   });

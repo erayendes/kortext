@@ -12,6 +12,7 @@ import {
 import { basename, dirname, join, resolve } from 'node:path';
 import type { Project } from './db.js';
 import { insideRepo, loadDocMap } from './docs.js';
+import { setUserProperties, track } from './telemetry.js';
 
 // Live workspace inside a registered repo:
 //   AGENTS.md      (repo root — the agent's entry contract)
@@ -256,7 +257,33 @@ export function createProject(
       (input.docLang ?? '').trim(),
       (input.engine ?? '').trim(),
     ) as Project;
+  track('project_added', { kind, doc_lang: langBucket(row.doc_lang) });
+  setUserProperties({ project_count: countBucket(listProjects(db).length) });
   return row;
+}
+
+// The document language is free text — "Türkçe", "Turkish", "tr-TR" — so the
+// statistic gets a code from this short list, or `other`; never the text itself.
+const LANGS: Array<[string, RegExp]> = [
+  ['en', /^(en|eng|english|ingilizce)\b/],
+  ['tr', /^(tr|tur|türk|turk)/],
+  ['de', /^(de|deu|ger|deutsch|german|almanca)\b/],
+  ['fr', /^(fr|fra|fre|français|francais|french|fransızca)\b/],
+  ['es', /^(es|spa|español|espanol|spanish|ispanyolca)\b/],
+  ['pt', /^(pt|por|português|portugues|portuguese|portekizce)\b/],
+  ['it', /^(it|ita|italiano|italian|italyanca)\b/],
+];
+
+/** `none` when the documents follow the brief, else a two-letter code or `other`. */
+export function langBucket(text: string): string {
+  const t = text.trim().toLowerCase();
+  if (!t) return 'none';
+  return LANGS.find(([, re]) => re.test(t))?.[0] ?? 'other';
+}
+
+/** How many projects, as the statistic counts them: 0, 1, 2_5, 6_20 or gt20. */
+export function countBucket(n: number): string {
+  return n <= 1 ? String(Math.max(0, n)) : n <= 5 ? '2_5' : n <= 20 ? '6_20' : 'gt20';
 }
 
 // Archive without deleting the registry row or project files.

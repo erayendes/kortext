@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+- **Kortext now collects anonymous usage data.** It records the version, which agent CLI runs,
+  each analysis step's name, how long it took (in ranges) and why it failed, approvals and which
+  panel screens are opened. It never records project names, paths, your brief, the documents or
+  what the agent writes. The first run prints a one-line notice. To turn it off, start Kortext
+  with `KORTEXT_TELEMETRY=0` or `DO_NOT_TRACK=1`; it is also off in CI and in a git checkout. The
+  panel loads Google's script only when telemetry is on. The menu bar app reports crashes through
+  Firebase and follows the same setting.
+  [Telemetry](https://github.com/erayendes/kortext#telemetry) has the full list.
+
 ## [3.4.4] — 2026-11-20
 
 - **Notes on the brief can be applied.** No agent writes the brief, so a note on one of its lines

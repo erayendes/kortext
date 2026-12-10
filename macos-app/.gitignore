@@ -1,2 +1,4 @@
 build/
 *.xcodeproj/
+# Firebase's config for this app: CI writes it from a secret, a local build may go without.
+Kortext/GoogleService-Info.plist

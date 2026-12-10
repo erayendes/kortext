@@ -87,6 +87,18 @@ enum Api {
         let (_, resp) = try await URLSession.shared.data(for: req)
         return (resp as? HTTPURLResponse)?.statusCode == 200
     }
+    /// Whether the server's usage statistics are on: it hands the panel a config, or null when off.
+    /// nil = no answer, or a server older than the route — then nothing changes here.
+    static func telemetryOn() async -> Bool? {
+        struct R: Decodable { struct C: Decodable { let id: String }; let config: C? }
+        var req = URLRequest(url: base.appending(path: "/api/telemetry"))
+        req.timeoutInterval = 3
+        authorize(&req)
+        guard let answer = try? await URLSession.shared.data(for: req),
+              (answer.1 as? HTTPURLResponse)?.statusCode == 200,
+              let r = try? JSONDecoder().decode(R.self, from: answer.0) else { return nil }
+        return r.config != nil
+    }
     static func readiness(_ id: Int) async throws -> Readiness? {
         struct R: Decodable { let readiness: Readiness? }
         return try await get("/api/projects/\(id)/readiness", R.self).readiness

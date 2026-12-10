@@ -37,18 +37,20 @@ kortext (npm package, installed globally)
 │   ├─ readiness.ts  326  the single gate ahead of the chain
 │   ├─ engines.ts    277  one spec per CLI: flags, prompt route, model, detection
 │   ├─ cli-spawn.ts  300  shell-free spawn, abort, logging, failure classification
+│   ├─ telemetry.ts  230  anonymous usage statistics, GA4 Measurement Protocol (dev/ANALYTICS.md)
 │   └─ pick-directory.ts 40  macOS folder chooser (osascript)
 │
 ├─ ui/ (React 19 + Vite 8 → ui/dist/, served by the same Express)
 │   ├─ App.tsx  project list · project screen · engine badge · theme · update strip · status bar · Milowda strip · TransferPanel
 │   ├─ DocDrawer.tsx  read, line-anchored chat, requests, edit, approve
+│   ├─ analytics.ts  gtag with the server's client_id, page views by hand (dev/ANALYTICS.md)
 │   ├─ Drawer.tsx · api.ts · markdown.ts · highlight.ts · index.css (see DESIGN.md)
 │
 ├─ package content (embedded in prompts / scaffolded)
 │   workflows/ 3 · templates/ AGENTS.md + docs/ 15 skeletons (14 analysis + BRIEF) · agents/ 10 personas
 │
 └─ macos-app/ (SwiftUI, not in the npm package — see § 11)
-    Kortext/  KortextApp.swift · StatusItem.swift · Model.swift · Api.swift · Theme.swift
+    Kortext/  KortextApp.swift · StatusItem.swift · Model.swift · Api.swift · Theme.swift · Telemetry.swift
     project.yml (xcodegen) · appcast.xml (Sparkle feed) · script/gen_appcast_item.py
 ```
 
@@ -66,7 +68,9 @@ non-`/api` path.
 
 **Global — `~/.kortext/`** (one per machine, shared by all projects):
 `kortext.db` (SQLite, WAL, `foreign_keys = ON`), `kortext.db.logs/p<id>-<doc>.log` (raw CLI output) and
-`kortext.db.token` (the API key, mode 0600 — see § 6).
+`kortext.db.token` (the API key, mode 0600 — see § 6) and `telemetry.json` (the usage
+statistics' random client ID and whether the first-run notice was shown; always here, whatever
+`--db` says — see [ANALYTICS.md](./ANALYTICS.md)).
 With `--db /path/name.sqlite`, logs live in `/path/name.sqlite.logs/`; sibling databases stay isolated.
 
 | Table | Columns |
@@ -338,7 +342,8 @@ port, carries to Vite on :3442.
 | `GET /api/health` | ok · db path · the version actually **running** (the status bar's dot polls it) · `companion`, true while the menu bar app has polled in the last 30 s |
 | `GET /api/version` | current · the channel this install follows · npm's `latest` and `beta` (a beta only while it is ahead of `latest`) · `offers`, what each channel would install here · `target`, the running channel's offer, which raises the update strip |
 | `POST /api/version/update` | `{channel?}` (older menu bar builds send `tag`) switches the channel, kept in `settings`; then runs `npm install -g kortext@<version>` for what the channel offers. Nothing newer — stable picked on a beta ahead of the release — only switches and answers `installed: null`: nothing is ever downgraded; 409 while a step runs — and while it runs, every other route but `/health` answers 409, so nothing reads or writes under a package being replaced |
-| `POST /api/quit` | stop the server (⏻ button, `--stop`); 409 while a step runs |
+| `POST /api/quit` | stop the server (⏻ button, `--stop`); 409 while a step runs; a usage statistic in flight gets at most 1.5 s |
+| `GET /api/telemetry` | `{config}`: the GA4 measurement ID and this install's `client_id` for the panel's gtag (and, by being non-null, "on" for the menu bar app) · `null` while telemetry is off — see [ANALYTICS.md](./ANALYTICS.md) |
 | `GET \| POST /api/projects` | list (with per-group progress) · add (born paused; takes `model` and `effort` from the picker, checked against the CLI's spec) |
 | `DELETE /api/projects/:id` | unregister only; files untouched |
 | `GET \| PUT /api/engines` | detect the installed CLIs · the global fallback choice |
@@ -452,7 +457,8 @@ written after it; personas match their step; skeletons keep both required sectio
 (frontmatter, request parsing, open questions, ordering) · `runner` (producibility, prompt
 assembly, job lifecycle, nothing starts after an abort) · `readiness` (floor threshold, template recognition, source counting)
 · `projects` (code derivation and collision, scaffold, contract block: install · refresh ·
-uninstall, archive/remove) · `highlight`.
+uninstall, archive/remove) · `highlight` · `telemetry` (silent under opt-out, CI and a checkout;
+the Measurement Protocol shape; fixed-set values; the panel's config and page views).
 
 CI (`.github/workflows/kortext-ci.yml`, `main` + `v*`) on Node 22: `prettier --check` → typecheck both
 sides → test → build → `node dist/index.js --help` smoke. `npm-publish.yml` runs the same checks before
@@ -470,6 +476,9 @@ it publishes, so an unformatted file stops a release — run `npm run format:che
 - **No dependency on Kopeng** — just `which kopeng`; the transfer button hides when it is absent.
 - **No fs-watch** — polling costs a few seconds and avoids per-platform event behaviour.
 - **No accounts** — `localhost` only, one key per machine user (§ 6), no login.
+- **No content in the statistics** — the anonymous usage data (`server/telemetry.ts`,
+  `ui/src/analytics.ts`, the app's Firebase) carries fixed names and buckets only; the event
+  dictionary and its rules are [ANALYTICS.md](./ANALYTICS.md). No PostHog, TelemetryDeck or Sentry.
 
 ---
 
@@ -517,6 +526,14 @@ on start, revision, recheck or the server going up or down — those live in the
 `zsh -lic` so `.zprofile` (Homebrew) and `.zshrc` (nvm, fnm, volta) both count. Every request
 carries `User-Agent: Kortext-mac/<version>`; that is the companion signal. It also carries the key from
 `~/.kortext/kortext.db.token`, read afresh each time, and *open panel* adds it to the link.
+
+**Crash reports.** `Telemetry.swift`: Firebase Analytics + Crashlytics (firebase-ios-sdk, SPM,
+from 12.0.0), started only with `Kortext/GoogleService-Info.plist` in the bundle (git-ignored; the
+release workflow writes it from the `GOOGLE_SERVICE_INFO_PLIST` secret) and never in a debug build
+unless launched with `-FIRDebugEnabled`. No events of its own — Firebase's automatic ones and
+crashes, plus `release_channel` as a user property. Collection follows the server's switch, read
+from `GET /api/telemetry` once per server version, and the app's own `telemetry` default (on).
+A Release build uploads its dSYM to Crashlytics in a post-build script (`project.yml`).
 
 **Release.** `.github/workflows/macos-release.yml`, on the same `v*` tag as npm: xcodegen →
 Release build → Developer ID signature inside-out (Sparkle's XPCs first, no `--deep`) →

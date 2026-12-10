@@ -7,13 +7,22 @@ packages:
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
     exactVersion: 2.10.0
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk
+    from: 12.0.0
 targets:
   Kortext:
     type: application
     platform: macOS
+    # Kortext/GoogleService-Info.plist is git-ignored. When it is there, the folder
+    # brings it in as a resource; when it is not, the app builds and starts no Firebase.
     sources: [Kortext]
     dependencies:
       - package: Sparkle
+      - package: Firebase
+        product: FirebaseAnalytics
+      - package: Firebase
+        product: FirebaseCrashlytics
     info:
       path: Kortext/Info.plist
       properties:
@@ -33,3 +42,26 @@ targets:
         CURRENT_PROJECT_VERSION: "0"
         CODE_SIGN_IDENTITY: "-"
         ENABLE_HARDENED_RUNTIME: false
+        # The Crashlytics script reads the package checkout and the dSYM outside the sandbox.
+        ENABLE_USER_SCRIPT_SANDBOXING: false
+      configs:
+        Release:
+          DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+    postBuildScripts:
+      # Release only, and only with Firebase's config in the bundle: a debug build or a
+      # build without the plist uploads nothing. CI's Release build runs it too.
+      - name: Upload dSYM to Crashlytics
+        basedOnDependencyAnalysis: false
+        inputFiles:
+          - ${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}
+          - ${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Resources/DWARF/${PRODUCT_NAME}
+          - ${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Info.plist
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/GoogleService-Info.plist
+          - $(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)
+        script: |
+          [ "$CONFIGURATION" = "Release" ] || exit 0
+          if [ ! -f "${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleService-Info.plist" ]; then
+            echo "warning: no GoogleService-Info.plist in the app, so no dSYM goes to Crashlytics"
+            exit 0
+          fi
+          "${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run"

@@ -607,7 +607,7 @@ test('a restart stops a queued revision, so Continue resumes it with its notes',
     p.id,
     'PRODUCT.md',
   );
-  failStaleJobs(db);
+  failStaleJobs(db, pkgRoot);
   const byRel = (rel: string) => listJobs(db, p.id).find((j) => j.doc_rel === rel)!;
   assert.equal(byRel('STACK.md').status, 'stopped');
   assert.equal(byRel('STACK.md').error, 'kortext restarted before it could start');

@@ -19,6 +19,7 @@ import {
   restoreRequests,
   setApplies,
   setFrontmatterStatus,
+  stepLabel,
   templateFor,
   unfilledPlaceholders,
   workflowNameFor,
@@ -26,6 +27,7 @@ import {
 } from './docs.js';
 import { scaffoldProject } from './projects.js';
 import { briefChanged, ensureReadiness } from './readiness.js';
+import { track } from './telemetry.js';
 
 export interface Job {
   id: number;
@@ -41,6 +43,47 @@ export interface Job {
 
 const STEP_TIMEOUT_MS = 15 * 60 * 1000;
 const PLAN_TIMEOUT_MS = 30 * 60 * 1000;
+
+// ---------------------------------------------------------------------------
+// Usage statistics for a CLI run (dev/ANALYTICS.md)
+// ---------------------------------------------------------------------------
+
+/** A first write, a revision, a recheck, the review of a hand edit, or the task split. */
+export type JobKind = 'write' | 'revise' | 'recheck' | 'review' | 'plan';
+/** Why a run did not finish, from a fixed list; never the CLI's own message. */
+export type FailReason = 'timeout' | 'exit_code' | 'no_output' | 'stopped' | 'restart';
+
+export function jobDurationBucket(ms: number): 'lt1m' | '1_5m' | '5_15m' | '15_60m' | 'gt60m' {
+  const min = ms / 60_000;
+  return min < 1 ? 'lt1m' : min < 5 ? '1_5m' : min < 15 ? '5_15m' : min < 60 ? '15_60m' : 'gt60m';
+}
+
+/**
+ * One run's statistics: `job_started` now, then exactly one of `job_completed`
+ * or `job_failed`. The step is the document's workflow name and the engine its
+ * fixed id — never a project name, a path, a prompt or what the CLI said.
+ */
+export function meterJob(kind: JobKind, pkgRoot: string, rel: string, engine: EngineSpec) {
+  const params = { kind, step: stepLabel(pkgRoot, rel), engine: engine.id };
+  const began = Date.now();
+  let ended = false;
+  track('job_started', params);
+  return {
+    done(): void {
+      if (ended) return;
+      ended = true;
+      track('job_completed', {
+        ...params,
+        duration_bucket: jobDurationBucket(Date.now() - began),
+      });
+    },
+    failed(reason: FailReason): void {
+      if (ended) return;
+      ended = true;
+      track('job_failed', { ...params, reason });
+    },
+  };
+}
 
 export function listJobs(db: Database.Database, projectId: number): Job[] {
   return db
@@ -573,14 +616,19 @@ async function runRecheck(
   readerRel: string,
   sourceRel: string,
   engine: EngineSpec,
+  pkgRoot: string,
 ): Promise<boolean> {
   const job = db
     .prepare("INSERT INTO jobs (project_id, doc_rel, kind) VALUES (?, ?, 'recheck') RETURNING *")
     .get(project.id, readerRel) as Job;
-  const settle = (status: 'done' | 'failed' | 'stopped', error?: string) =>
-    db
-      .prepare("UPDATE jobs SET status = ?, error = ?, finished_at = datetime('now') WHERE id = ?")
-      .run(status, error ?? null, job.id);
+  const meter = meterJob('recheck', pkgRoot, readerRel, engine);
+  const settle = (status: 'done' | 'failed' | 'stopped', error?: string, reason?: FailReason) => {
+    if (status === 'done') meter.done();
+    else meter.failed(reason ?? (status === 'stopped' ? 'stopped' : 'no_output'));
+    db.prepare(
+      "UPDATE jobs SET status = ?, error = ?, finished_at = datetime('now') WHERE id = ?",
+    ).run(status, error ?? null, job.id);
+  };
   const run = trackRun(project.id);
   // Per run, not per reader: two sources re-judging the same document at once
   // would otherwise read and delete each other's verdict.
@@ -614,11 +662,15 @@ async function runRecheck(
     });
     if (res.aborted) {
       rmSync(verdictPath, { force: true });
-      settle('stopped', 'stopped by pause/restart/cancel');
+      settle('stopped', 'stopped by pause/restart/cancel', res.timedOut ? 'timeout' : 'stopped');
       return false;
     }
     if (res.exitCode !== 0 || !existsSync(verdictPath)) {
-      settle('failed', `${engine.id} returned no verdict for ${readerRel}`);
+      settle(
+        'failed',
+        `${engine.id} returned no verdict for ${readerRel}`,
+        res.exitCode !== 0 ? 'exit_code' : 'no_output',
+      );
       return false;
     }
     const verdict = JSON.parse(readFileSync(verdictPath, 'utf8')) as {
@@ -672,10 +724,14 @@ export async function reviewHandEdit(
   const job = db
     .prepare("INSERT INTO jobs (project_id, doc_rel, kind) VALUES (?, ?, 'review') RETURNING *")
     .get(project.id, rel) as Job;
-  const settle = (status: 'done' | 'failed' | 'stopped', error?: string) =>
-    db
-      .prepare("UPDATE jobs SET status = ?, error = ?, finished_at = datetime('now') WHERE id = ?")
-      .run(status, error ?? null, job.id);
+  const meter = meterJob('review', pkgRoot, rel, engine);
+  const settle = (status: 'done' | 'failed' | 'stopped', error?: string, reason?: FailReason) => {
+    if (status === 'done') meter.done();
+    else meter.failed(reason ?? (status === 'stopped' ? 'stopped' : 'no_output'));
+    db.prepare(
+      "UPDATE jobs SET status = ?, error = ?, finished_at = datetime('now') WHERE id = ?",
+    ).run(status, error ?? null, job.id);
+  };
   const run = trackRun(project.id);
   const tag = randomUUID().slice(0, 8);
   // ponytail: .txt, not .md — listDocs scans .kortext/*.md and would list it as a document
@@ -714,9 +770,18 @@ export async function reviewHandEdit(
       signal: run.ctrl.signal,
       timeoutMs: 5 * 60 * 1000,
     });
-    if (res.aborted) return void settle('stopped', 'stopped by pause/restart/cancel');
+    if (res.aborted)
+      return void settle(
+        'stopped',
+        'stopped by pause/restart/cancel',
+        res.timedOut ? 'timeout' : 'stopped',
+      );
     if (res.exitCode !== 0 || !existsSync(verdictPath))
-      return void settle('failed', `${engine.id} returned no review of ${rel}`);
+      return void settle(
+        'failed',
+        `${engine.id} returned no review of ${rel}`,
+        res.exitCode !== 0 ? 'exit_code' : 'no_output',
+      );
     const verdict = JSON.parse(readFileSync(verdictPath, 'utf8')) as {
       carried?: unknown;
       questions?: unknown;
@@ -826,7 +891,7 @@ function startRechecks(
       continue;
     }
     started.push(
-      runRecheck(db, project, item.reader_rel, item.source_rel, engine).then((done) => {
+      runRecheck(db, project, item.reader_rel, item.source_rel, engine, pkgRoot).then((done) => {
         if (done) clear(item);
       }),
     );
@@ -947,7 +1012,14 @@ export async function runPlanning(
       ...reviseNotes.map((n) => `- ${n}`),
     );
   }
-  const settle = (status: 'done' | 'failed' | 'stopped', error?: string): RunOutcome => {
+  const meter = meterJob('plan', pkgRoot, '.kopeng/', engine);
+  const settle = (
+    status: 'done' | 'failed' | 'stopped',
+    error?: string,
+    reason?: FailReason,
+  ): RunOutcome => {
+    if (status === 'done') meter.done();
+    else meter.failed(reason ?? (status === 'stopped' ? 'stopped' : 'no_output'));
     db.prepare(
       "UPDATE jobs SET status = ?, error = ?, finished_at = datetime('now') WHERE id = ?",
     ).run(status, error ?? null, job.id);
@@ -970,6 +1042,7 @@ export async function runPlanning(
       return settle(
         'failed',
         `the split ran past ${PLAN_TIMEOUT_MS / 60000} minutes and was stopped`,
+        'timeout',
       );
     }
     if (res.aborted) return settle('stopped', 'stopped by pause/restart/cancel');
@@ -977,6 +1050,7 @@ export async function runPlanning(
       return settle(
         'failed',
         `${engine.id} CLI failed (exit ${res.exitCode}): ${(res.stderrTail || res.stdoutTail).trim().slice(-400) || 'no output'}`,
+        'exit_code',
       );
     }
     const kopeng = join(project.repo_path, '.kopeng');
@@ -1012,7 +1086,25 @@ export function removeRunLogs(projectId: number, dir: string): void {
 }
 
 // A server restart orphans 'running' rows — settle them so Retry works.
-export function failStaleJobs(db: Database.Database): void {
+export function failStaleJobs(db: Database.Database, pkgRoot: string): void {
+  // Each orphan ends its run in the statistics too. The engine it ran on was not kept.
+  const orphans = db
+    .prepare("SELECT doc_rel, kind, notes FROM jobs WHERE status = 'running'")
+    .all() as Pick<Job, 'doc_rel' | 'kind' | 'notes'>[];
+  for (const j of orphans) {
+    const kind: JobKind =
+      j.kind === 'plan' || j.kind === 'recheck' || j.kind === 'review'
+        ? j.kind
+        : j.notes && j.notes !== '[]'
+          ? 'revise'
+          : 'write';
+    track('job_failed', {
+      kind,
+      step: stepLabel(pkgRoot, j.doc_rel),
+      engine: 'unknown',
+      reason: 'restart',
+    });
+  }
   db.prepare(
     "UPDATE jobs SET status = 'failed', error = 'kortext restarted mid-step — retry', finished_at = datetime('now') WHERE status = 'running'",
   ).run();
@@ -1052,7 +1144,15 @@ export async function runStep(
   );
   const logPath = logPathFor(db, `p${project.id}-${step.output.replace(/\//g, '_')}.log`);
 
-  const settle = (status: 'done' | 'failed' | 'stopped', error?: string): RunOutcome => {
+  const kind: JobKind = reviseNotes.length > 0 ? 'revise' : 'write';
+  const meter = meterJob(kind, pkgRoot, step.output, engine);
+  const settle = (
+    status: 'done' | 'failed' | 'stopped',
+    error?: string,
+    reason?: FailReason,
+  ): RunOutcome => {
+    if (status === 'done') meter.done();
+    else meter.failed(reason ?? (status === 'stopped' ? 'stopped' : 'no_output'));
     db.prepare(
       "UPDATE jobs SET status = ?, error = ?, finished_at = datetime('now') WHERE id = ?",
     ).run(status, error ?? null, job.id);
@@ -1085,6 +1185,7 @@ export async function runStep(
       return settle(
         'failed',
         `${step.output} ran past ${STEP_TIMEOUT_MS / 60000} minutes and was stopped — retry, or narrow the brief`,
+        'timeout',
       );
     }
     if (res.aborted) return settle('stopped', 'stopped by pause/restart/cancel');
@@ -1092,6 +1193,7 @@ export async function runStep(
       return settle(
         'failed',
         `${engine.id} CLI failed (exit ${res.exitCode}): ${(res.stderrTail || res.stdoutTail).trim().slice(-400) || 'no output'}`,
+        'exit_code',
       );
     }
     if (!existsSync(outPath)) {

@@ -4,6 +4,17 @@
 
 ## [Unreleased]
 
+- **Kortext artık anonim kullanım istatistikleri topluyor.** Sürümü, hangi ajan CLI'ının
+  çalıştığını, her analiz adımının adını, ne kadar sürdüğünü (süre aralıkları halinde) ve neden
+  yarıda kaldığını, onayları ve panelde açılan ekranları kaydeder. Proje adlarını, klasör
+  yollarını, brief'i, belgeleri ve ajanın yazdıklarını hiç kaydetmez. İlk çalıştırmada bununla
+  ilgili tek satırlık bir bilgi yazdırılır. Kapatmak için Kortext'i `KORTEXT_TELEMETRY=0` ya da
+  `DO_NOT_TRACK=1` ile başlatın; CI'da ve git deposundan çalışırken de kapalıdır. Panel, Google
+  Analytics betiğini yalnızca telemetri açıkken yükler. Menü çubuğu uygulaması da çökmeleri Firebase
+  üzerinden bildirir ve bu ayara uyar. Ayrıntılar
+  [Telemetri](https://github.com/erayendes/kortext/blob/main/docs/tr/README.md#telemetri)
+  bölümünde.
+
 ## [3.4.4] — 2026-11-20
 
 - **Brief'teki notlar uygulanabiliyor.** Brief'i hiçbir ajan yazmadığı için satırlarına düşülen

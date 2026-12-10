@@ -14,6 +14,7 @@ Eray is a non-coder, communicates in Turkish, code / commits / comments in Engli
 "mimari değişti" / "yeni bileşen"                  → dev/ARCHITECTURE.md
 "tasarım güncelle" / "yeni UI / renk"              → dev/DESIGN.md
 "UAT / uçtan uca akış / test senaryosu"           → dev/TEST.md
+"analitik olayı / telemetri / kullanıcı özelliği"  → dev/ANALYTICS.md (+ README "Telemetry", iki dilde)
 "ürün konumlandırma / marka / persona"             → dev/PRODUCT.md
 Kullanıcının okuduğu her şey                       → README.md · docs/
 "Claude için kural / mapping / behavior"           → CLAUDE.md (bu dosya)
@@ -29,8 +30,8 @@ Eski v3 kodu ve tasarım turları (düzenleme YOK)    → archive/
 > Kök `README.md` kısa bir giriştir — npm paket sayfası onu okur, o yüzden kökte durur; kurulum
 > `docs/INSTALL.md`'de. Docusaurus
 > sitesi buradan kurulacak.
-> **`dev/`** = geliştiricinin okuduğu, dört dosya: `ARCHITECTURE`, `DESIGN`, `PRODUCT`,
-> `TEST`. Günlük tutmuyoruz: bir karar ait olduğu belgeye yazılır, açık iş GitHub issue'suna.
+> **`dev/`** = geliştiricinin okuduğu, beş dosya: `ARCHITECTURE`, `ANALYTICS` (olay sözlüğü),
+> `DESIGN`, `PRODUCT`, `TEST`. Günlük tutmuyoruz: bir karar ait olduğu belgeye yazılır, açık iş GitHub issue'suna.
 > **`archive/`** = bir daha düzenlenmeyecek olan, artık **yalnız yerelde** (`.gitignore`'da):
 > `v3-engine/` (eski motor), `DECISIONS.md` (karar günlüğü), `HANDOVER.md` (oturum devir
 > notları), `TODO.md` (eski iş listesi), `CHANGELOG-v3.md`, `concepts/` (v2–v6 wireframe ve

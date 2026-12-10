@@ -6,6 +6,7 @@ import { spawnCli } from './cli-spawn.js';
 import { logPathFor, type Project } from './db.js';
 import { readFrontmatter, setFrontmatterStatus } from './docs.js';
 import { engineArgs, engineEnv, type EngineSpec } from './engines.js';
+import { track } from './telemetry.js';
 
 // Gate analysis on project evidence. New projects need a local content check and a CLI
 // judgment cached by brief version; existing projects require source files only.
@@ -175,6 +176,14 @@ export function briefChanged(project: Project): boolean {
   return createHash('sha256').update(content).digest('hex').slice(0, 16) !== cached.briefHash;
 }
 
+/** The gate's verdict as usage statistics count it; the questions themselves never leave. */
+export function readinessResult(
+  v: Pick<Readiness, 'ready' | 'stage'>,
+): 'pass' | 'fail_floor' | 'fail_judgment' | 'error' {
+  if (v.ready) return 'pass';
+  return v.stage === 'floor' ? 'fail_floor' : v.stage === 'judgment' ? 'fail_judgment' : 'error';
+}
+
 function write(project: Project, verdict: Readiness): Readiness {
   writeFileSync(cachePath(project), `${JSON.stringify(verdict, null, 2)}\n`, 'utf8');
   return verdict;
@@ -251,8 +260,16 @@ async function check(
   const content = existsSync(path) ? readFileSync(path, 'utf8') : '';
   const briefHash = createHash('sha256').update(content).digest('hex').slice(0, 16);
   const checkedAt = new Date().toISOString();
-  const verdict = (v: Omit<Readiness, 'briefHash' | 'checkedAt'>): Readiness =>
-    write(project, { ...v, briefHash, checkedAt });
+  const kind = project.kind ?? 'new';
+  const before = readReadiness(project);
+  const verdict = (v: Omit<Readiness, 'briefHash' | 'checkedAt'>): Readiness => {
+    // A fresh verdict is one statistic. An existing project is re-counted on every
+    // chain pass, so only a change in its verdict counts there.
+    if (kind === 'new' || before?.ready !== v.ready || before?.stage !== v.stage) {
+      track('readiness_result', { result: readinessResult(v), kind });
+    }
+    return write(project, { ...v, briefHash, checkedAt });
+  };
 
   // An existing project has no brief: the code is the evidence. Cheap enough to
   // recompute every time, so adding files opens the gate with no cache to clear.
