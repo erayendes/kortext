@@ -102,7 +102,8 @@ jobs:
           sign "$B/XPCServices/Installer.xpc"
           sign "$B/Updater.app"
           sign "$B/Autoupdate"
-          sign "$APP/Contents/Frameworks/Sparkle.framework"
+          # Every embedded framework, not Sparkle alone: Firebase embeds GoogleAppMeasurement.
+          for f in "$APP"/Contents/Frameworks/*.framework; do sign "$f"; done
           sign "$APP"
           codesign --verify --deep --strict --verbose=2 "$APP"
 
