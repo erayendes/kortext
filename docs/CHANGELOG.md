@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [3.5.0] — 2026-12-11
+
 - **Kortext now collects anonymous usage data.** It records the version, which agent CLI runs,
   each analysis step's name, how long it took (in ranges) and why it failed, approvals and which
   panel screens are opened. It never records project names, paths, your brief, the documents or

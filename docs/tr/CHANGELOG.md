@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [3.5.0] — 2026-12-11
+
 - **Kortext artık anonim kullanım istatistikleri topluyor.** Sürümü, hangi ajan CLI'ının
   çalıştığını, her analiz adımının adını, ne kadar sürdüğünü (süre aralıkları halinde) ve neden
   yarıda kaldığını, onayları ve panelde açılan ekranları kaydeder. Proje adlarını, klasör
