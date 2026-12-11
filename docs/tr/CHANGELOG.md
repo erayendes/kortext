@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [3.5.1] — 2026-12-11
+
+- **Menü çubuğu uygulaması geri geldi.** 3.5.0 sürümünde uygulama yoktu. Bu sürüm 3.5.0 ile aynı,
+  ancak uygulamayı da içeriyor. Uygulama artık çökme raporlarını Firebase üzerinden gönderiyor ve
+  Kortext'teki telemetri ayarına bağlı çalışıyor.
+
 ## [3.5.0] — 2026-12-11
 
 - **Kortext artık anonim kullanım istatistikleri topluyor.** Sürümü, hangi ajan CLI'ının

@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [3.5.1] — 2026-12-11
+
+- **The menu bar app is back.** 3.5.0 was released without the app. Version 3.5.1 is 3.5.0 with the
+  app included. The app now sends crash reports to Firebase and follows the same telemetry setting
+  as Kortext.
+
 ## [3.5.0] — 2026-12-11
 
 - **Kortext now collects anonymous usage data.** It records the version, which agent CLI runs,
