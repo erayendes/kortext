@@ -60,7 +60,7 @@ Kortext anonim kullanım istatistikleri toplar. Bu veriler Google Analytics'e g�
 - **Hiç gönderilmeyenler:** proje adları, klasör yolları, brief'iniz, belgeler, sorularınız, ajanın yazdıkları, oluşturduğunuz dosyaların adları ve sizin yazdığınız diğer içerikler.
 - **Kapatma:** Kortext'i `KORTEXT_TELEMETRY=0` (ya da `DO_NOT_TRACK=1`) ortam değişkeniyle başlatın. Sunucuyu menü çubuğu uygulaması başlatıyorsa `~/.zshrc` dosyasına `export KORTEXT_TELEMETRY=0` satırını ekleyin. Panel ve menü çubuğu uygulaması da sunucunun ayarına uyar. CI'da ve Kortext bir git deposundan çalışırken de kapalıdır.
 
-İlk çalıştırmada terminale bununla ilgili tek satırlık bir bilgi yazdırılır. Sunucu her açılışta bu bilgiyi kendi günlük dosyasına da (`~/.kortext/kortext.db.log`) yazar. Rastgele kimlik `~/.kortext/telemetry.json` dosyasındadır; dosyayı silerseniz yenisi üretilir. Bütün olayların listesi [dev/ANALYTICS.md](../../dev/ANALYTICS.md) dosyasında.
+Sunucu her açılışta telemetri durumunu kendi günlük dosyasına (`~/.kortext/kortext.db.log`) yazar. Rastgele kimlik `~/.kortext/telemetry.json` dosyasındadır; dosyayı silerseniz yenisi üretilir. Bütün olayların listesi [dev/ANALYTICS.md](../../dev/ANALYTICS.md) dosyasında.
 
 # Son söz
 

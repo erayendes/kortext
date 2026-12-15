@@ -25,8 +25,7 @@ them in step with this file.
   the Vite dev server (`import.meta.env.DEV`).
 - `KORTEXT_TELEMETRY_DEBUG=1` posts to `/debug/mp/collect` (records nothing) and prints Google's
   `validationMessages` to stderr. It also runs in a checkout and in CI; the opt-outs still win.
-- The first run prints one notice to stderr and remembers it in `~/.kortext/telemetry.json`.
-  `kortext` prints it in the terminal before the server detaches; every server start writes
+- Every server start writes
   `telemetry: on …` or `telemetry: off` into its own log (`~/.kortext/kortext.db.log`).
 - Sending never throws, never delays a request and gives up after 1.5 s. `POST /api/quit` waits at
   most 1.5 s for a send in flight.
@@ -227,5 +226,3 @@ properties above (with `release_channel`) as user-scoped ones.
 - A person with an ad blocker loses the panel's events; the server's still arrive.
 - The menu bar app reads the server's switch only while the server answers; until then its own
   `telemetry` default decides, and Firebase keeps the last switch it was given.
-- The first-run notice is the module's shared wording ("version, tool names and error types");
-  for Kortext the "tools" are the analysis steps and the agent CLIs.

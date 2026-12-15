@@ -28,9 +28,7 @@ const GA4_MEASUREMENT_ID = 'G-5GYNZ257M9';
 const GA4_API_SECRET = 'DNu7oHGQQgqKaJmTyplgnA';
 
 // --- this project ---------------------------------------------------------
-const TOOL_NAME = 'Kortext';
 const ENV_PREFIX = 'KORTEXT';
-const PRIVACY_URL = 'https://github.com/erayendes/kortext#telemetry';
 const STATE_FILE = 'telemetry.json';
 const PACKAGE_VERSION: string = createRequire(import.meta.url)('../package.json').version;
 const PACKAGE_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -56,7 +54,6 @@ const NAME = /^[a-z][a-z0-9_]{0,39}$/;
 
 interface State {
   clientId?: string;
-  noticeShown?: boolean;
 }
 
 export interface TelemetryOptions {
@@ -68,7 +65,7 @@ export interface TelemetryOptions {
   installChannel?: string;
   /** Whether this is a git checkout of the package; tests say so, the default looks for `.git`. */
   checkout?: boolean;
-  /** Where the one-time notice goes. Never stdout: it carries the MCP protocol. */
+  /** Where debug validation messages go. */
   stderr?: (line: string) => void;
 }
 
@@ -123,31 +120,21 @@ export function createTelemetry(options: TelemetryOptions = {}) {
   const writeState = (next: State): void => {
     try {
       mkdirSync(dirname(statePath()), { recursive: true });
-      writeFileSync(statePath(), JSON.stringify(next));
+      writeFileSync(statePath(), JSON.stringify({ clientId: next.clientId }));
     } catch {
-      /* A read-only home costs the one-time notice its memory, nothing else. */
+      /* A read-only home keeps the client ID in memory for this process. */
     }
   };
 
-  /** The state with an ID in it, after the first-run notice. Undefined when telemetry is off. */
+  /** The state with an ID in it. Undefined when telemetry is off. */
   const ready = (): State | undefined => {
     if (!enabled()) return undefined;
     if (!state) {
       state = readState();
-      let changed = false;
       if (!state.clientId) {
         state.clientId = randomUUID();
-        changed = true;
+        writeState(state);
       }
-      if (!state.noticeShown) {
-        stderr(
-          `${TOOL_NAME} collects anonymous usage data: version, step names and error types. It never sends project names, paths or text. ` +
-            `Turn it off with ${ENV_PREFIX}_TELEMETRY=0. Details: ${PRIVACY_URL}`,
-        );
-        state.noticeShown = true;
-        changed = true;
-      }
-      if (changed) writeState(state);
     }
     return state;
   };

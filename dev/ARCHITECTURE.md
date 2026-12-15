@@ -69,7 +69,7 @@ non-`/api` path.
 **Global — `~/.kortext/`** (one per machine, shared by all projects):
 `kortext.db` (SQLite, WAL, `foreign_keys = ON`), `kortext.db.logs/p<id>-<doc>.log` (raw CLI output) and
 `kortext.db.token` (the API key, mode 0600 — see § 6) and `telemetry.json` (the usage
-statistics' random client ID and whether the first-run notice was shown; always here, whatever
+statistics' random client ID; always here, whatever
 `--db` says — see [ANALYTICS.md](./ANALYTICS.md)).
 With `--db /path/name.sqlite`, logs live in `/path/name.sqlite.logs/`; sibling databases stay isolated.
 

@@ -9,7 +9,7 @@ import { buildApp } from './app.js';
 import { abortAllRuns } from './runner.js';
 import { respawnDetached, serverUp, waitForServer } from './daemon.js';
 import { TOKEN_HEADER, readToken } from './token.js';
-import { pageConfig, telemetryEnabled } from './telemetry.js';
+import { telemetryEnabled } from './telemetry.js';
 
 const { values } = parseArgs({
   options: {
@@ -78,9 +78,6 @@ if (values.stop) {
 if (!process.env.KORTEXT_CHILD && !values['no-detach']) {
   const url = `http://localhost:${PORT}`;
   const logPath = `${DB_PATH}.log`;
-  // The one-time notice about usage statistics, here in the terminal where it
-  // can be read; the detached server writes only to its log.
-  pageConfig();
   // Reuse an existing Kortext server on this port.
   const already = await serverUp(PORT);
   if (!already) {

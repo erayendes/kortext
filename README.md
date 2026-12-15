@@ -56,7 +56,7 @@ Kortext collects anonymous usage data without identifying you. That data goes to
 - **Never sent:** project names, folder paths, your brief, the documents, your questions, what the agent writes, the names of files you created, or anything you type.
 - **Turn it off:** start Kortext with `KORTEXT_TELEMETRY=0` (or `DO_NOT_TRACK=1`) in its environment. If the menu bar app starts the server, put `export KORTEXT_TELEMETRY=0` in `~/.zshrc`. The panel and the menu bar app follow the server's setting. Telemetry is also off in CI and when Kortext runs from a git checkout.
 
-The first run prints a one-line notice in the terminal. Kortext also logs telemetry status on each startup in `~/.kortext/kortext.db.log`. The random ID is stored in `~/.kortext/telemetry.json`; delete the file to generate a new one. [dev/ANALYTICS.md](dev/ANALYTICS.md) lists every event.
+Kortext logs telemetry status on each startup in `~/.kortext/kortext.db.log`. The random ID is stored in `~/.kortext/telemetry.json`; delete the file to generate a new one. [dev/ANALYTICS.md](dev/ANALYTICS.md) lists every event.
 
 I build Kortext alone, in the evenings, and ship it under MIT.
 If it turned out to be the right guide for your project, that is exactly what I was after.
