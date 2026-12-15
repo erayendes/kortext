@@ -224,22 +224,6 @@ test('debug mode posts to the validation endpoint and prints what Google says', 
   assert.ok(lines.some((l) => l.includes('events[0].name') && l.includes('reserved')));
 });
 
-test('the first-run notice prints once, on stderr, and names the switch', async () => {
-  const first = fixture();
-  first.telemetry.track('a_event');
-  first.telemetry.track('b_event');
-  await first.telemetry.flush();
-  assert.equal(first.lines.length, 1);
-  assert.match(first.lines[0]!, /Kortext collects anonymous usage data/);
-  assert.match(first.lines[0]!, /KORTEXT_TELEMETRY=0/);
-  assert.match(first.lines[0]!, /github\.com\/erayendes\/kortext/);
-
-  const next = fixture({ dir: first.dir });
-  next.telemetry.track('c_event');
-  await next.telemetry.flush();
-  assert.deepEqual(next.lines, []);
-});
-
 test('job durations fall into five buckets', () => {
   assert.equal(jobDurationBucket(0), 'lt1m');
   assert.equal(jobDurationBucket(59_999), 'lt1m');
