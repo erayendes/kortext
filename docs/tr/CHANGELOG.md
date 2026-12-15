@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+## [3.5.2] — 2026-12-15
+
+- **İlk çalıştırmadaki telemetri bilgisi kaldırıldı.** Kortext ilk çalıştırmada artık terminale bu bilgiyi
+  yazmıyor. Ne toplandığı ve nasıl kapatılacağı README'de anlatılıyor.
+
 ## [3.5.1] — 2026-12-11
 
 - **Menü çubuğu uygulaması geri geldi.** 3.5.0 sürümünde uygulama yoktu. Bu sürüm 3.5.0 ile aynı,

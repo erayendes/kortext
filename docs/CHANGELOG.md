@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+## [3.5.2] — 2026-12-15
+
+- **No telemetry notice on first run.** Kortext no longer prints a notice the first time it runs.
+  The README explains what is collected and how to turn it off.
+
 ## [3.5.1] — 2026-12-11
 
 - **The menu bar app is back.** 3.5.0 was released without the app. Version 3.5.1 is 3.5.0 with the
