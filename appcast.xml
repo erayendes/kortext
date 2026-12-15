@@ -7,7 +7,25 @@
     <link>https://github.com/erayendes/kortext</link>
     <description>Kortext menu bar app update feed</description>
     <language>en</language>
-                                                                              <item>
+                                                                                  <item>
+      <title>Kortext 3.5.2</title>
+      <sparkle:version>300502000</sparkle:version>
+      <sparkle:shortVersionString>3.5.2</sparkle:shortVersionString>
+      <pubDate>Tue, 15 Dec 2026 11:23:01 +0000</pubDate>
+      <description><![CDATA[
+<ul>
+<li><b>No telemetry notice on first run.</b> Kortext no longer prints a notice the first time it runs. The README explains what is collected and how to turn it off.</li>
+</ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/erayendes/kortext/releases/download/v3.5.2/Kortext.zip"
+        sparkle:edSignature="pXQUZL24Dgb7nGBTR/dggy7SR3+9DV1MB2Z365LQ6CojjbGkLdnQC6tDmNWWUWyc5olaQOrvHDHW+miWxSLkCA=="
+        length="2644691"
+        type="application/octet-stream"
+        sparkle:minimumSystemVersion="14.0"/>
+    </item>
+
+<item>
       <title>Kortext 3.5.1</title>
       <sparkle:version>300501000</sparkle:version>
       <sparkle:shortVersionString>3.5.1</sparkle:shortVersionString>
